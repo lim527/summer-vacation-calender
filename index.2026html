@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>방학 공부 캘린더</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0e18;--surface:#16162a;--surface2:#1e1e38;--border:#2a2a4a;
+  --text:#e0e0f0;--muted:#6b6b99;
+  --dev:#818cf8;--dev-bg:#818cf812;
+  --git:#34d399;--git-bg:#34d39912;
+  --toeic:#fbbf24;--toeic-bg:#fbbf2412;
+  --comp:#f472b6;--comp-bg:#f472b612;
+  --proj:#22d3ee;--proj-bg:#22d3ee12;
+  --exam:#f87171;--exam-bg:#f8717112;
+  --rest:#6b6b99;--rest-bg:#6b6b9912;
+  --front:#a78bfa;--back:#fb923c;
+}
+body{background:var(--bg);color:var(--text);font-family:'Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',system-ui,sans-serif;min-height:100vh}
+
+/* NAV TABS */
+.nav{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:50}
+.nav-btn{flex:1;padding:14px 8px;font-size:13px;font-weight:700;background:none;border:none;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;letter-spacing:.5px}
+.nav-btn.active{color:#fff;border-bottom-color:var(--dev)}
+.nav-btn:hover:not(.active){color:var(--text)}
+
+/* PAGES */
+.page{display:none;padding:20px 16px 80px}
+.page.active{display:block}
+
+/* HEADER */
+.page-header{text-align:center;margin-bottom:24px;padding-top:8px}
+.eyebrow{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--dev);margin-bottom:8px}
+.page-header h1{font-size:clamp(20px,5vw,30px);font-weight:900;color:#fff;line-height:1.2}
+.page-header h1 em{font-style:normal;color:var(--dev)}
+.subtitle{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* PROGRESS BAR */
+.progress-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-bottom:20px}
+.progress-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.progress-top h3{font-size:14px;font-weight:700;color:#fff}
+.progress-pct{font-size:22px;font-weight:900;color:var(--dev)}
+.progress-bar-wrap{background:var(--surface2);border-radius:99px;height:8px;overflow:hidden;margin-bottom:10px}
+.progress-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--dev),var(--proj));transition:width .4s ease}
+.progress-stats{display:flex;gap:16px;flex-wrap:wrap}
+.stat{font-size:11px;color:var(--muted)}
+.stat b{color:var(--text);font-weight:700}
+
+/* LEGEND */
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-bottom:20px}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.leg-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+/* CALENDAR */
+.month-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:16px}
+.month-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer;transition:background .15s}
+.month-btn:hover{background:var(--border)}
+.month-btn:disabled{opacity:.3;cursor:default}
+.month-title{font-size:17px;font-weight:700;color:#fff;min-width:90px;text-align:center}
+.cal-header{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px}
+.cal-header span{text-align:center;font-size:10px;color:var(--muted);padding:4px 0}
+.cal-header span:first-child{color:#f8717155}
+.cal-header span:last-child{color:#818cf855}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cell{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 5px;min-height:90px;cursor:pointer;transition:border-color .15s;position:relative;overflow:hidden}
+.cell:hover{border-color:var(--dev)}
+.cell.empty{background:transparent;border-color:transparent;cursor:default;pointer-events:none}
+.cell.today{border-color:var(--dev);box-shadow:0 0 0 1px #818cf840}
+.cell.outside{opacity:.2;pointer-events:none}
+.cell-num{font-size:12px;font-weight:700;color:#fff;margin-bottom:4px}
+.cell.sun .cell-num{color:#f8717177}
+.cell.sat .cell-num{color:#818cf877}
+.tag{display:block;font-size:8.5px;border-radius:3px;padding:2px 4px;margin-bottom:2px;line-height:1.4;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag.dev{background:var(--dev-bg);color:var(--dev);border-left:2px solid var(--dev)}
+.tag.git{background:var(--git-bg);color:var(--git);border-left:2px solid var(--git)}
+.tag.toeic{background:var(--toeic-bg);color:var(--toeic);border-left:2px solid var(--toeic)}
+.tag.comp{background:var(--comp-bg);color:var(--comp);border-left:2px solid var(--comp)}
+.tag.proj{background:var(--proj-bg);color:var(--proj);border-left:2px solid var(--proj)}
+.tag.exam{background:var(--exam-bg);color:var(--exam);border-left:2px solid var(--exam);font-weight:800}
+.tag.rest{background:var(--rest-bg);color:var(--rest);border-left:2px solid var(--rest)}
+.tag.front{background:#a78bfa12;color:var(--front);border-left:2px solid var(--front)}
+.tag.back{background:#fb923c12;color:var(--back);border-left:2px solid var(--back)}
+
+/* CURRICULUM PAGE */
+.cur-section{margin-bottom:28px}
+.week-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;padding:0 2px;display:flex;align-items:center;gap:10px}
+.week-label::after{content:'';flex:1;height:1px;background:var(--border)}
+.day-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:flex-start;gap:14px;transition:border-color .15s;cursor:pointer}
+.day-card:hover{border-color:var(--dev)}
+.day-card.done{border-color:#34d39933;background:#34d39906}
+.day-num-badge{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;background:var(--dev-bg);color:var(--dev)}
+.day-card.done .day-num-badge{background:var(--git-bg);color:var(--git)}
+.day-info{flex:1;min-width:0}
+.day-title{font-size:14px;font-weight:700;color:#fff;margin-bottom:4px}
+.day-card.done .day-title{color:var(--muted);text-decoration:line-through}
+.day-desc{font-size:11px;color:var(--muted);line-height:1.5}
+.day-type{font-size:9px;padding:2px 7px;border-radius:20px;font-weight:700;letter-spacing:1px;flex-shrink:0}
+.day-type.front{background:#a78bfa18;color:var(--front)}
+.day-type.back{background:#fb923c18;color:var(--back)}
+.day-type.both{background:var(--proj-bg);color:var(--proj)}
+.check-btn{width:24px;height:24px;border-radius:6px;border:1.5px solid var(--border);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;margin-top:6px}
+.check-btn:hover{border-color:var(--git);color:var(--git)}
+.day-card.done .check-btn{background:var(--git);border-color:var(--git);color:#fff}
+.check-icon{font-size:12px;color:inherit}
+
+/* MODAL */
+.overlay{display:none;position:fixed;inset:0;background:#00000090;backdrop-filter:blur(4px);z-index:200;align-items:center;justify-content:center;padding:16px}
+.overlay.active{display:flex}
+.modal{background:var(--surface2);border:1px solid var(--border);border-radius:18px;padding:24px;max-width:380px;width:100%;position:relative;max-height:90vh;overflow-y:auto}
+.modal-date{font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+.modal-title{font-size:20px;font-weight:900;color:#fff;margin-bottom:4px}
+.modal-phase{font-size:11px;color:var(--dev);margin-bottom:18px}
+.modal-items{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+.modal-item{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600}
+.modal-icon{font-size:16px;flex-shrink:0}
+.btn-close{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;font-size:13px;cursor:pointer;width:100%;margin-top:4px}
+.btn-close:hover{background:var(--border)}
+
+/* PROMPT BOX */
+.prompt-box{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:24px}
+.prompt-box h3{font-size:13px;font-weight:700;color:var(--dev);margin-bottom:10px}
+.prompt-code{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;font-size:11px;color:#aaa;line-height:1.8;font-family:monospace;position:relative}
+.copy-btn{position:absolute;top:8px;right:8px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:4px 10px;font-size:10px;cursor:pointer}
+.copy-btn:hover{color:#fff;border-color:var(--dev)}
+
+/* INFO CARDS */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:20px}
+.info-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.info-card h4{font-size:13px;font-weight:700;color:#fff;margin-bottom:4px}
+.info-card p{font-size:11px;color:var(--muted);line-height:1.6}
+.badge{display:inline-block;font-size:9px;padding:2px 8px;border-radius:20px;font-weight:700;letter-spacing:1px;margin-bottom:8px}
+
+.tips-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-top:4px}
+.tip{display:flex;gap:10px;font-size:12px;color:#aaa;margin-bottom:10px;line-height:1.6}
+.tip:last-child{margin-bottom:0}
+.tip-arrow{color:var(--dev);flex-shrink:0}
+footer{text-align:center;margin-top:40px;font-size:10px;color:#333;letter-spacing:2px;padding-bottom:20px}
+
+/* TODAY HIGHLIGHT on cur */
+.today-pill{display:inline-block;font-size:9px;padding:1px 7px;border-radius:20px;background:var(--exam-bg);color:var(--exam);font-weight:700;margin-left:6px;vertical-align:middle}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showPage('cal')">📅 캘린더</button>
+  <button class="nav-btn" onclick="showPage('cur')">📚 커리큘럼</button>
+  <button class="nav-btn" onclick="showPage('info')">💡 강의 & 팁</button>
+</div>
+
+<!-- ===== PAGE: CALENDAR ===== -->
+<div class="page active" id="page-cal">
+  <div class="page-header">
+    <div class="eyebrow">2026 · Summer Break</div>
+    <h1>방학 <em>공부</em> 캘린더</h1>
+    <p class="subtitle">7/9 → 8/31 · 하루 1~2시간 · 날짜를 탭하면 상세 내용이 나와요</p>
+  </div>
+
+  <div class="progress-card" id="calProgress">
+    <div class="progress-top">
+      <h3>전체 진도율</h3>
+      <div class="progress-pct" id="calPct">0%</div>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="calBar" style="width:0%"></div></div>
+    <div class="progress-stats">
+      <div class="stat">커리큘럼 <b><span id="doneDays">0</span>/20</b> 일 완료</div>
+      <div class="stat">컴활 필기 <b><span id="compF">⬜</span></b></div>
+      <div class="stat">컴활 실기 <b><span id="compP">⬜</span></b></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:var(--dev)"></div>개발</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--git)"></div>GitHub</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--toeic)"></div>토익</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--comp)"></div>컴활</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--proj)"></div>프로젝트</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--front)"></div>프론트</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--back)"></div>백엔드</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--exam)"></div>시험</div>
+  </div>
+
+  <div class="month-nav">
+    <button class="month-btn" id="prevBtn" onclick="changeMonth(-1)">←</button>
+    <div class="month-title" id="monthTitle"></div>
+    <button class="month-btn" id="nextBtn" onclick="changeMonth(1)">→</button>
+  </div>
+  <div class="cal-header">
+    <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+</div>
+
+<!-- ===== PAGE: CURRICULUM ===== -->
+<div class="page" id="page-cur">
+  <div class="page-header">
+    <div class="eyebrow">Day 1 → Day 20</div>
+    <h1><em>풀스택</em> 입문 커리큘럼</h1>
+    <p class="subtitle">프론트 2주 → 백엔드 2주 · 완료하면 체크하세요!</p>
+  </div>
+
+  <div class="progress-card">
+    <div class="progress-top">
+      <h3>커리큘럼 진도</h3>
+      <div class="progress-pct" id="curPct">0%</div>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="curBar" style="width:0%"></div></div>
+    <div class="progress-stats">
+      <div class="stat">완료 <b><span id="curDone">0</span>/20</b> 일</div>
+      <div class="stat">현재 단계 <b><span id="curStage">프론트엔드 기초</span></b></div>
+    </div>
+  </div>
+
+  <div class="prompt-box">
+    <h3>📋 매일 Claude에게 이렇게 붙여넣으세요</h3>
+    <div class="prompt-code" id="promptCode">
+나 프론트/백엔드 탐색 중인 3학년 대학생이야.<br>
+오늘은 <b style="color:var(--dev)">Day N — [주제]</b> 야.<br>
+초보한테 설명하듯이 개념 → 예시 → 실습 문제 순서로 알려줘.<br>
+끝나면 오늘 배운 거 3줄 요약이랑 내일 주제도 알려줘.
+      <button class="copy-btn" onclick="copyPrompt()">복사</button>
+    </div>
+  </div>
+
+  <div id="curList"></div>
+</div>
+
+<!-- ===== PAGE: INFO ===== -->
+<div class="page" id="page-info">
+  <div class="page-header">
+    <div class="eyebrow">Resources</div>
+    <h1>무료 강의 <em>&</em> 팁</h1>
+    <p class="subtitle">공부할 때 참고하세요</p>
+  </div>
+
+  <div class="cards">
+    <div class="info-card">
+      <span class="badge" style="background:var(--git-bg);color:var(--git)">무료 · 한국어</span>
+      <h4>생활코딩</h4>
+      <p>HTML, CSS, JS, Java, Git 모두 커버. 완전 초보용. 유튜브 "생활코딩" 검색</p>
+    </div>
+    <div class="info-card">
+      <span class="badge" style="background:var(--dev-bg);color:var(--dev)">무료 · 한국어</span>
+      <h4>인프런 무료 강의</h4>
+      <p>Java 기초, Spring Boot 입문 다수. 가격 필터 → 무료 선택해서 찾기</p>
+    </div>
+    <div class="info-card">
+      <span class="badge" style="background:var(--comp-bg);color:var(--comp)">무료</span>
+      <h4>컴활 2급 유튜브</h4>
+      <p>"컴활 2급 실기" 유튜브 검색. 엑셀 함수 중심으로 빠르게 끝낼 수 있어요</p>
+    </div>
+    <div class="info-card">
+      <span class="badge" style="background:var(--toeic-bg);color:var(--toeic)">무료</span>
+      <h4>해커스 토익 무료강의</h4>
+      <p>해커스 사이트 → 무료강의실. LC/RC 파트별 기초 강의 무료 제공</p>
+    </div>
+    <div class="info-card">
+      <span class="badge" style="background:var(--git-bg);color:var(--git)">공식 문서</span>
+      <h4>GitHub Docs (한국어)</h4>
+      <p>Git 명령어, 브랜치, PR 기초. docs.github.com → 언어 한국어 설정</p>
+    </div>
+    <div class="info-card">
+      <span class="badge" style="background:var(--proj-bg);color:var(--proj)">공모전</span>
+      <h4>위비티 wevity.com</h4>
+      <p>웹/모바일/IT 카테고리에서 초보도 참가 가능한 공모전을 수시로 확인</p>
+    </div>
+  </div>
+
+  <div class="tips-box">
+    <div style="font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:14px">💡 이 페이지 활용법</div>
+    <div class="tip"><span class="tip-arrow">▸</span>이 파일을 <b>GitHub Pages</b>에 올리면 핸드폰/노트북 어디서나 접속 가능해요. 방법은 아래 참고!</div>
+    <div class="tip"><span class="tip-arrow">▸</span>체크 기록은 브라우저 <b>localStorage</b>에 저장돼요. 같은 기기 같은 브라우저에서는 유지되지만 다른 기기에선 초기화돼요.</div>
+    <div class="tip"><span class="tip-arrow">▸</span>컴활 2급은 <b>상시시험</b> — 대한상공회의소 사이트에서 미리 날짜 예약하세요!</div>
+    <div class="tip"><span class="tip-arrow">▸</span>하루 1~2시간 목표 — 커리큘럼 1 Day + 토익 단어 30개면 딱 맞아요.</div>
+    <div class="tip"><span class="tip-arrow">▸</span>일요일은 의도적으로 휴식일. 일정이 밀려도 괜찮아요!</div>
+  </div>
+
+  <div class="tips-box" style="margin-top:12px">
+    <div style="font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--dev);margin-bottom:14px">🚀 GitHub Pages로 어디서나 접속하기</div>
+    <div class="tip"><span class="tip-arrow">1</span>GitHub에서 새 repository 만들기 (예: <b>summer-study</b>)</div>
+    <div class="tip"><span class="tip-arrow">2</span>이 HTML 파일을 <b>index.html</b> 이름으로 올리기</div>
+    <div class="tip"><span class="tip-arrow">3</span>Settings → Pages → Branch: main 선택 후 Save</div>
+    <div class="tip"><span class="tip-arrow">4</span><b>username.github.io/summer-study</b> 로 어디서든 접속 가능!</div>
+    <div class="tip"><span class="tip-arrow">⚠️</span>단, 체크 기록은 기기마다 따로 저장돼요. 완전한 동기화는 서버가 필요해요.</div>
+  </div>
+
+  <footer>방학 파이팅! · made with Claude · July 2026</footer>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-date" id="mDate"></div>
+    <div class="modal-title" id="mTitle"></div>
+    <div class="modal-phase" id="mPhase"></div>
+    <div class="modal-items" id="mItems"></div>
+    <button class="btn-close" onclick="closeModal()">닫기</button>
+  </div>
+</div>
+
+<script>
+// ============ DATA ============
+const SCHEDULE = {
+  "2026-07-09":{phase:"W1 · 환경 세팅",items:[{t:"dev",l:"VS Code & Git 설치"},{t:"git",l:"GitHub 가입 & 프로필 기본 설정"},{t:"toeic",l:"토익 현재 수준 파악 (모의 1회)"},{t:"front",l:"Day 1: HTML 구조 — 태그, 제목, 문단"}]},
+  "2026-07-10":{phase:"W1",items:[{t:"front",l:"Day 2: HTML 폼 — input, button, form"},{t:"comp",l:"컴활 필기 ① 컴퓨터 일반"},{t:"toeic",l:"토익 단어 30개"}]},
+  "2026-07-11":{phase:"W1",items:[{t:"front",l:"Day 3: CSS 기초 — 색상, 폰트, 여백"},{t:"toeic",l:"토익 단어 30개"}]},
+  "2026-07-12":{phase:"W1",items:[{t:"comp",l:"컴활 필기 ② 스프레드시트"},{t:"toeic",l:"LC 파트 1·2 집중"}]},
+  "2026-07-13":{phase:"W1",items:[{t:"rest",l:"휴식 / 한 주 복습"}]},
+  "2026-07-14":{phase:"W1",items:[{t:"front",l:"Day 4: CSS Flexbox — 레이아웃 잡기"},{t:"toeic",l:"토익 단어 30개"}]},
+  "2026-07-15":{phase:"W1",items:[{t:"front",l:"Day 5: 미니 실습 — 프로필 페이지 완성"},{t:"comp",l:"컴활 필기 ③ 데이터베이스"}]},
+  "2026-07-16":{phase:"W2 · JavaScript",items:[{t:"front",l:"Day 6: JS 기초 — 변수, 자료형, 함수"},{t:"toeic",l:"RC 파트 5·6 집중"}]},
+  "2026-07-17":{phase:"W2",items:[{t:"front",l:"Day 7: JS 조건문 & 반복문"},{t:"comp",l:"컴활 필기 ④ 함수 SUM, IF, VLOOKUP"}]},
+  "2026-07-18":{phase:"W2",items:[{t:"front",l:"Day 8: JS DOM — 버튼 클릭하면 화면 바꾸기"},{t:"git",l:"Git 명령어 실습 (add, commit, push)"}]},
+  "2026-07-19":{phase:"W2",items:[{t:"comp",l:"컴활 필기 ⑤ 기출 모의 풀기"},{t:"toeic",l:"모의고사 2회 · 오답 정리"}]},
+  "2026-07-20":{phase:"W2",items:[{t:"rest",l:"휴식 / 오답 노트 정리"}]},
+  "2026-07-21":{phase:"W2",items:[{t:"front",l:"Day 9: JS fetch — 외부 데이터 가져오기"},{t:"git",l:"첫 repository 만들고 코드 push!"}]},
+  "2026-07-22":{phase:"W2",items:[{t:"front",l:"Day 10: 미니 실습 — 할 일 목록 앱 완성 🎉"},{t:"comp",l:"컴활 실기 기초 (엑셀 인터페이스)"}]},
+  "2026-07-23":{phase:"W3 · 토이 프로젝트①",items:[{t:"proj",l:"프로젝트 ① 기획 (주제 정하기)"},{t:"toeic",l:"LC 집중 연습"}]},
+  "2026-07-24":{phase:"W3",items:[{t:"proj",l:"HTML 구조 작성"},{t:"comp",l:"컴활 실기 ① SUM, AVERAGE, COUNT"}]},
+  "2026-07-25":{phase:"W3",items:[{t:"proj",l:"CSS 스타일링 완성"},{t:"toeic",l:"토익 단어 30개"}]},
+  "2026-07-26":{phase:"W3",items:[{t:"comp",l:"컴활 실기 ② IF, VLOOKUP 함수"},{t:"toeic",l:"RC 파트 7 집중"}]},
+  "2026-07-27":{phase:"W3",items:[{t:"rest",l:"휴식 / 복습"}]},
+  "2026-07-28":{phase:"W3",items:[{t:"proj",l:"JS 기능 추가 (클릭, 로컬 저장)"},{t:"git",l:"README 작성법 배우기"}]},
+  "2026-07-29":{phase:"W3",items:[{t:"proj",l:"🎉 프로젝트 ① GitHub 업로드 완성!"},{t:"git",l:"README 스크린샷 추가"}]},
+  "2026-07-30":{phase:"W4 · 컴활 시험 준비",items:[{t:"dev",l:"Java 복습 ① OOP, 클래스"},{t:"comp",l:"컴활 필기 총정리 (기출 3회)"}]},
+  "2026-07-31":{phase:"W4",items:[{t:"dev",l:"Java 복습 ② 예외처리, 컬렉션"},{t:"toeic",l:"모의고사 3회 · 오답 분석"}]},
+  "2026-08-01":{phase:"W4",items:[{t:"comp",l:"컴활 필기 최종 모의"},{t:"toeic",l:"오답 노트 총정리"}]},
+  "2026-08-02":{phase:"W4",items:[{t:"exam",l:"🎯 컴활 2급 필기 응시! (사전 접수 필수)"}]},
+  "2026-08-03":{phase:"W4",items:[{t:"rest",l:"수고했어요! 충분한 휴식"}]},
+  "2026-08-04":{phase:"W4",items:[{t:"back",l:"Day 11: Java 복습 — 클래스, 객체, 메서드"},{t:"toeic",l:"토익 단어 30개"}]},
+  "2026-08-05":{phase:"W4",items:[{t:"back",l:"Day 12: Spring Boot 설치 & Hello World"},{t:"comp",l:"컴활 실기 ③ 차트, 정렬, 필터"}]},
+  "2026-08-06":{phase:"W5 · 백엔드 기초",items:[{t:"back",l:"Day 13: REST API란? — GET/POST 개념"},{t:"toeic",l:"LC 실전 연습"}]},
+  "2026-08-07":{phase:"W5",items:[{t:"back",l:"Day 14: Controller 만들기 — 요청 받고 응답"},{t:"comp",l:"컴활 실기 ④ 조건부 서식, 피벗 테이블"}]},
+  "2026-08-08":{phase:"W5",items:[{t:"back",l:"Day 15: 미니 실습 — 간단한 API 서버 완성 🎉"},{t:"toeic",l:"토익 단어 30개"}]},
+  "2026-08-09":{phase:"W5",items:[{t:"comp",l:"컴활 실기 ⑤ 기출 실기 풀기"},{t:"toeic",l:"모의고사 4회 · 오답 정리"}]},
+  "2026-08-10":{phase:"W5",items:[{t:"rest",l:"휴식 / 복습"}]},
+  "2026-08-11":{phase:"W5",items:[{t:"proj",l:"프로젝트 ② 기획 (백엔드 API 서버)"},{t:"git",l:"커밋 메시지 규칙 (feat/fix/docs)"}]},
+  "2026-08-12":{phase:"W5",items:[{t:"proj",l:"프로젝트 ② 기능 구현 시작"},{t:"git",l:"GitHub 업로드"}]},
+  "2026-08-13":{phase:"W6 · GitHub 정리",items:[{t:"git",l:"GitHub 프로필 README 꾸미기 (뱃지, 기술스택)"},{t:"toeic",l:"RC 집중 연습"}]},
+  "2026-08-14":{phase:"W6",items:[{t:"back",l:"Day 16: 데이터베이스란? — 테이블, SQL 기초"},{t:"comp",l:"컴활 실기 최종 모의"}]},
+  "2026-08-15":{phase:"W6",items:[{t:"rest",l:"광복절 — 휴식 🇰🇷"}]},
+  "2026-08-16":{phase:"W6",items:[{t:"exam",l:"🎯 컴활 2급 실기 응시! (사전 접수 필수)"}]},
+  "2026-08-17":{phase:"W6",items:[{t:"rest",l:"수고했어요! 휴식"}]},
+  "2026-08-18":{phase:"W6",items:[{t:"back",l:"Day 17: JPA 맛보기 — Java로 DB 다루기"},{t:"toeic",l:"토익 단어 30개"}]},
+  "2026-08-19":{phase:"W6",items:[{t:"back",l:"Day 18: CRUD 구현 — 만들기/읽기/수정/삭제"},{t:"git",l:"GitHub 핀 레포 정리 (상위 6개)"}]},
+  "2026-08-20":{phase:"W7 · 공모전 & 마무리",items:[{t:"back",l:"Day 19: 프론트 + 백엔드 연결 개념"},{t:"toeic",l:"모의고사 5회 · 오답 정리"}]},
+  "2026-08-21":{phase:"W7",items:[{t:"back",l:"Day 20: 회고 — 나는 뭐가 더 재밌었나? 🎉"},{t:"proj",l:"공모전 리서치 (위비티 확인)"}]},
+  "2026-08-22":{phase:"W7",items:[{t:"proj",l:"공모전 아이디어 구체화"},{t:"toeic",l:"토익 단어 30개"}]},
+  "2026-08-23":{phase:"W7",items:[{t:"toeic",l:"모의고사 6회 최종 실력 점검"},{t:"dev",l:"개념 총복습"}]},
+  "2026-08-24":{phase:"W7",items:[{t:"rest",l:"휴식 / 오답 노트 마무리"}]},
+  "2026-08-25":{phase:"W7",items:[{t:"git",l:"전체 GitHub 최종 점검"},{t:"proj",l:"공모전 지원서 초안 작성"}]},
+  "2026-08-26":{phase:"W7",items:[{t:"dev",l:"개학 전 총복습 (배운 것 돌아보기)"},{t:"toeic",l:"최종 단어 암기"}]},
+  "2026-08-27":{phase:"W8 · 마무리",items:[{t:"proj",l:"포트폴리오 노션 페이지 만들기"},{t:"toeic",l:"토익 시험 접수 확인"}]},
+  "2026-08-28":{phase:"W8",items:[{t:"git",l:"GitHub 최종 README 점검"},{t:"dev",l:"다음 학기 공부 계획 세우기"}]},
+  "2026-08-29":{phase:"W8",items:[{t:"rest",l:"방학 회고 작성"},{t:"toeic",l:"토익 단어 최종 암기"}]},
+  "2026-08-30":{phase:"W8",items:[{t:"rest",l:"자유 시간 / 친구들 만나기"}]},
+  "2026-08-31":{phase:"W8",items:[{t:"exam",l:"🎓 개강 전날 — 준비 완료! 3학년 2학기 파이팅!"}]},
+};
+
+const CURRICULUM = [
+  {day:1,title:"HTML 구조",desc:"태그, 제목(h1~h6), 문단, 링크, 이미지",type:"front"},
+  {day:2,title:"HTML 폼",desc:"input, button, form, label — 사용자 입력 받기",type:"front"},
+  {day:3,title:"CSS 기초",desc:"색상, 폰트, 여백(padding/margin), 테두리",type:"front"},
+  {day:4,title:"CSS Flexbox",desc:"display:flex로 레이아웃 잡기 — 가로/세로 정렬",type:"front"},
+  {day:5,title:"미니 실습 ① — 프로필 페이지",desc:"HTML+CSS로 나만의 프로필 페이지 완성 후 GitHub 업로드",type:"front"},
+  {day:6,title:"JS 기초",desc:"변수(let/const), 자료형, 함수 선언, 화살표 함수",type:"front"},
+  {day:7,title:"JS 조건문 & 반복문",desc:"if/else, for, while, 삼항 연산자",type:"front"},
+  {day:8,title:"JS DOM 조작",desc:"querySelector, addEventListener — 버튼 클릭하면 화면 바뀌기",type:"front"},
+  {day:9,title:"JS fetch & API",desc:"fetch()로 외부 데이터 가져오기, async/await 기초",type:"front"},
+  {day:10,title:"미니 실습 ② — 할 일 목록 앱",desc:"HTML+CSS+JS로 할 일 추가/삭제 앱 완성 후 GitHub 업로드 🎉",type:"front"},
+  {day:11,title:"Java 복습",desc:"클래스, 객체, 생성자, 메서드 — OOP 핵심 정리",type:"back"},
+  {day:12,title:"Spring Boot 시작",desc:"프로젝트 생성, Hello World API, 폴더 구조 이해",type:"back"},
+  {day:13,title:"REST API 개념",desc:"HTTP 메서드(GET/POST/PUT/DELETE), URL 설계 원칙",type:"back"},
+  {day:14,title:"Controller 만들기",desc:"@RestController, @GetMapping — 요청 받고 응답 돌려주기",type:"back"},
+  {day:15,title:"미니 실습 ③ — API 서버",desc:"메모 CRUD API 서버 완성 후 Postman으로 테스트 🎉",type:"back"},
+  {day:16,title:"데이터베이스 기초",desc:"DB란? 테이블 개념, SQL 기초 (SELECT, INSERT, UPDATE)",type:"back"},
+  {day:17,title:"JPA 맛보기",desc:"Entity, Repository — Java 코드로 DB 다루기",type:"back"},
+  {day:18,title:"CRUD 구현",desc:"DB 연결해서 만들기/읽기/수정/삭제 완성",type:"back"},
+  {day:19,title:"프론트 + 백엔드 연결",desc:"fetch로 내가 만든 API 호출하기 — 풀스택 첫 경험!",type:"both"},
+  {day:20,title:"회고 & 방향 결정",desc:"20일 돌아보기 — 프론트 vs 백엔드, 뭐가 더 재밌었나? 🎉",type:"both"},
+];
+
+const TAG_ICONS={dev:"💻",git:"🐙",toeic:"📝",comp:"🖥️",proj:"🚀",exam:"🎯",rest:"😴",front:"🎨",back:"⚙️"};
+const TAG_COLORS={
+  dev:"#818cf8",git:"#34d399",toeic:"#fbbf24",comp:"#f472b6",
+  proj:"#22d3ee",exam:"#f87171",rest:"#6b6b99",front:"#a78bfa",back:"#fb923c"
+};
+const TYPE_LABELS={front:"프론트엔드",back:"백엔드",both:"프론트+백엔드"};
+
+let currentMonth=6, currentYear=2026;
+
+// ============ STORAGE ============
+function getChecked(){
+  try{return JSON.parse(localStorage.getItem('curChecked')||'[]');}catch{return [];}
+}
+function saveChecked(arr){
+  try{localStorage.setItem('curChecked',JSON.stringify(arr));}catch{}
+}
+function isChecked(day){return getChecked().includes(day);}
+function toggleCheck(day){
+  let arr=getChecked();
+  if(arr.includes(day)) arr=arr.filter(d=>d!==day);
+  else arr.push(day);
+  saveChecked(arr);
+  updateProgress();
+  renderCurriculum();
+  renderCalendar();
+}
+
+// ============ PROGRESS ============
+function updateProgress(){
+  const done=getChecked().length;
+  const pct=Math.round(done/20*100);
+  // calendar page
+  document.getElementById('calPct').textContent=pct+'%';
+  document.getElementById('calBar').style.width=pct+'%';
+  document.getElementById('doneDays').textContent=done;
+  // curriculum page
+  document.getElementById('curPct').textContent=pct+'%';
+  document.getElementById('curBar').style.width=pct+'%';
+  document.getElementById('curDone').textContent=done;
+  const stages=['프론트엔드 기초','JavaScript','백엔드 기초','백엔드 심화','완주! 🎉'];
+  const si=done<5?0:done<10?1:done<15?2:done<20?3:4;
+  document.getElementById('curStage').textContent=stages[si];
+  // exam badges
+  document.getElementById('compF').textContent=localStorage.getItem('compF')==='1'?'✅':'⬜';
+  document.getElementById('compP').textContent=localStorage.getItem('compP')==='1'?'✅':'⬜';
+}
+
+// ============ CALENDAR ============
+function changeMonth(d){
+  currentMonth+=d;
+  if(currentMonth>11){currentMonth=0;currentYear++;}
+  if(currentMonth<0){currentMonth=11;currentYear--;}
+  renderCalendar();
+}
+
+function renderCalendar(){
+  const grid=document.getElementById('calGrid');
+  const title=document.getElementById('monthTitle');
+  document.getElementById('prevBtn').disabled=(currentYear===2026&&currentMonth<=6);
+  document.getElementById('nextBtn').disabled=(currentYear===2026&&currentMonth>=7);
+  const months=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  title.textContent=`${currentYear}년 ${months[currentMonth]}`;
+  const first=new Date(currentYear,currentMonth,1).getDay();
+  const days=new Date(currentYear,currentMonth+1,0).getDate();
+  const today=new Date();
+  grid.innerHTML='';
+  for(let i=0;i<first;i++){const e=document.createElement('div');e.className='cell empty';grid.appendChild(e);}
+  const checked=getChecked();
+  for(let d=1;d<=days;d++){
+    const ds=`${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const data=SCHEDULE[ds];
+    const dow=new Date(currentYear,currentMonth,d).getDay();
+    const isToday=today.getFullYear()===currentYear&&today.getMonth()===currentMonth&&today.getDate()===d;
+    const cell=document.createElement('div');
+    cell.className='cell'+(dow===0?' sun':dow===6?' sat':'')+(isToday?' today':'')+(data?'':' outside');
+    const num=document.createElement('div');
+    num.className='cell-num';
+    num.textContent=d;
+    cell.appendChild(num);
+    if(data){
+      // check if any curriculum day is done for this date
+      const hasDone=data.items.some(it=>{
+        const m=it.l.match(/Day (\d+)/);
+        return m&&checked.includes(parseInt(m[1]));
+      });
+      if(hasDone){const dot=document.createElement('div');dot.style.cssText='position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:#34d399';cell.appendChild(dot);}
+      data.items.slice(0,3).forEach(item=>{
+        const tag=document.createElement('span');
+        tag.className='tag '+item.t;
+        tag.textContent=item.l;
+        cell.appendChild(tag);
+      });
+      if(data.items.length>3){const more=document.createElement('span');more.className='tag rest';more.textContent=`+${data.items.length-3}개`;cell.appendChild(more);}
+      cell.onclick=()=>openModal(ds,d,data);
+    }
+    grid.appendChild(cell);
+  }
+}
+
+// ============ MODAL ============
+function openModal(ds,day,data){
+  const months=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  const dows=['일','월','화','수','목','금','토'];
+  const dow=new Date(currentYear,currentMonth,day).getDay();
+  document.getElementById('mDate').textContent=`${currentYear}년 ${months[currentMonth]} ${day}일 (${dows[dow]})`;
+  document.getElementById('mTitle').textContent='오늘 할 일';
+  document.getElementById('mPhase').textContent=data.phase;
+  const el=document.getElementById('mItems');
+  el.innerHTML='';
+  data.items.forEach(item=>{
+    const div=document.createElement('div');
+    div.className='modal-item';
+    div.style.background=TAG_COLORS[item.t]+'18';
+    div.style.color=TAG_COLORS[item.t];
+    div.innerHTML=`<span class="modal-icon">${TAG_ICONS[item.t]}</span>${item.l}`;
+    el.appendChild(div);
+  });
+  // check exam dates
+  if(ds==='2026-08-02'){
+    const btn=document.createElement('button');
+    btn.style.cssText='background:#f8717118;border:1px solid #f87171;color:#f87171;border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer;margin-top:4px;width:100%';
+    const done=localStorage.getItem('compF')==='1';
+    btn.textContent=done?'✅ 컴활 필기 완료 취소':'✅ 컴활 필기 응시 완료 체크';
+    btn.onclick=()=>{localStorage.setItem('compF',done?'0':'1');updateProgress();closeModal();};
+    el.appendChild(btn);
+  }
+  if(ds==='2026-08-16'){
+    const btn=document.createElement('button');
+    btn.style.cssText='background:#f8717118;border:1px solid #f87171;color:#f87171;border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer;margin-top:4px;width:100%';
+    const done=localStorage.getItem('compP')==='1';
+    btn.textContent=done?'✅ 컴활 실기 완료 취소':'✅ 컴활 실기 응시 완료 체크';
+    btn.onclick=()=>{localStorage.setItem('compP',done?'0':'1');updateProgress();closeModal();};
+    el.appendChild(btn);
+  }
+  document.getElementById('overlay').classList.add('active');
+}
+function closeModal(e){
+  if(!e||e.target===document.getElementById('overlay'))
+    document.getElementById('overlay').classList.remove('active');
+}
+
+// ============ CURRICULUM ============
+function renderCurriculum(){
+  const container=document.getElementById('curList');
+  container.innerHTML='';
+  const weeks=[
+    {label:"Week 1–2 · 프론트엔드 (HTML/CSS/JS)",days:[1,2,3,4,5,6,7,8,9,10]},
+    {label:"Week 3–4 · 백엔드 (Java/Spring/DB)",days:[11,12,13,14,15,16,17,18,19,20]},
+  ];
+  const today=new Date();
+  const todayStr=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
+  weeks.forEach(week=>{
+    const sec=document.createElement('div');
+    sec.className='cur-section';
+    const lbl=document.createElement('div');
+    lbl.className='week-label';
+    lbl.textContent=week.label;
+    sec.appendChild(lbl);
+
+    week.days.forEach(dayNum=>{
+      const item=CURRICULUM[dayNum-1];
+      const done=isChecked(dayNum);
+      // find if today has this day
+      let isToday=false;
+      Object.entries(SCHEDULE).forEach(([ds,d])=>{
+        if(ds===todayStr&&d.items.some(it=>it.l.includes('Day '+dayNum))) isToday=true;
+      });
+
+      const card=document.createElement('div');
+      card.className='day-card'+(done?' done':'');
+      card.onclick=()=>toggleCheck(dayNum);
+
+      const badge=document.createElement('div');
+      badge.className='day-num-badge';
+      badge.textContent=done?'✓':'D'+dayNum;
+
+      const info=document.createElement('div');
+      info.className='day-info';
+      const ttl=document.createElement('div');
+      ttl.className='day-title';
+      ttl.innerHTML=item.title+(isToday?'<span class="today-pill">오늘!</span>':'');
+      const desc=document.createElement('div');
+      desc.className='day-desc';
+      desc.textContent=item.desc;
+      info.appendChild(ttl);
+      info.appendChild(desc);
+
+      const type=document.createElement('div');
+      type.className='day-type '+item.type;
+      type.textContent=TYPE_LABELS[item.type];
+
+      const chk=document.createElement('button');
+      chk.className='check-btn';
+      chk.setAttribute('aria-label','완료 체크');
+      chk.innerHTML=done?'<span class="check-icon">✓</span>':'<span class="check-icon" style="color:var(--border)">✓</span>';
+
+      card.appendChild(badge);
+      card.appendChild(info);
+      card.appendChild(type);
+      card.appendChild(chk);
+      sec.appendChild(card);
+    });
+    container.appendChild(sec);
+  });
+}
+
+// ============ NAV ============
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ============ COPY PROMPT ============
+function copyPrompt(){
+  const text="나 프론트/백엔드 탐색 중인 3학년 대학생이야.\n오늘은 Day N — [주제] 야.\n초보한테 설명하듯이 개념 → 예시 → 실습 문제 순서로 알려줘.\n끝나면 오늘 배운 거 3줄 요약이랑 내일 주제도 알려줘.";
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.querySelector('.copy-btn');
+    btn.textContent='복사됨 ✓';
+    setTimeout(()=>btn.textContent='복사',1500);
+  });
+}
+
+// ============ KEY ============
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal({target:document.getElementById('overlay')})});
+
+// ============ INIT ============
+renderCalendar();
+renderCurriculum();
+updateProgress();
+</script>
+</body>
+</html>

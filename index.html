@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>방학 공부 캘린더 v3</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0e18;--surface:#16162a;--surface2:#1e1e38;--border:#2a2a4a;
+  --text:#e0e0f0;--muted:#6b6b99;
+  --dev:#818cf8;--git:#34d399;--toeic:#fbbf24;--comp:#f472b6;
+  --proj:#22d3ee;--exam:#f87171;--rest:#6b6b99;--front:#a78bfa;--back:#fb923c;
+  --sqld:#4ade80;--compul:#e879f9;
+}
+body{background:var(--bg);color:var(--text);font-family:'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;min-height:100vh}
+
+/* NAV */
+.nav{display:flex;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:50}
+.nav-btn{flex:1;padding:13px 4px;font-size:12px;font-weight:700;background:none;border:none;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s}
+.nav-btn.active{color:#fff;border-bottom-color:var(--dev)}
+
+/* PAGES */
+.page{display:none;padding:16px 14px 80px}
+.page.active{display:block}
+
+/* HEADER */
+.ph{text-align:center;margin-bottom:20px;padding-top:6px}
+.eyebrow{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--dev);margin-bottom:6px}
+.ph h1{font-size:clamp(18px,5vw,28px);font-weight:900;color:#fff;line-height:1.2}
+.ph h1 em{font-style:normal;color:var(--dev)}
+.ph p{font-size:11px;color:var(--muted);margin-top:5px}
+
+/* PROGRESS CARDS */
+.prog-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.prog-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px}
+.prog-card.full{grid-column:1/-1}
+.prog-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.prog-top h3{font-size:12px;font-weight:700;color:#fff}
+.prog-pct{font-size:20px;font-weight:900;color:var(--dev)}
+.prog-bar-wrap{background:var(--surface2);border-radius:99px;height:6px;overflow:hidden;margin-bottom:8px}
+.prog-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--dev),var(--proj));transition:width .4s}
+.prog-stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{font-size:10px;color:var(--muted)}
+.stat b{color:var(--text);font-weight:700}
+.exam-checks{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.exam-check{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px}
+
+/* LEGEND */
+.legend{display:flex;flex-wrap:wrap;gap:5px 12px;justify-content:center;margin-bottom:16px}
+.leg{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)}
+.leg-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+/* MONTH NAV */
+.month-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:12px}
+.month-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:5px 12px;font-size:12px;cursor:pointer}
+.month-btn:disabled{opacity:.3;cursor:default}
+.month-title{font-size:16px;font-weight:700;color:#fff;min-width:85px;text-align:center}
+.cal-hdr{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px}
+.cal-hdr span{text-align:center;font-size:9px;color:var(--muted);padding:3px 0}
+.cal-hdr span:first-child{color:#f8717155}
+.cal-hdr span:last-child{color:#818cf855}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+
+/* CELL */
+.cell{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 5px;min-height:85px;cursor:pointer;transition:border-color .15s;position:relative;overflow:hidden}
+.cell:hover{border-color:var(--dev)}
+.cell.empty{background:transparent;border-color:transparent;cursor:default;pointer-events:none}
+.cell.today{border-color:var(--dev);box-shadow:0 0 0 1px #818cf840}
+.cell.outside{opacity:.2;pointer-events:none}
+.cell.all-done{border-color:#34d39966}
+.cell-num{font-size:11px;font-weight:700;color:#fff;margin-bottom:3px}
+.cell.sun .cell-num{color:#f8717177}
+.cell.sat .cell-num{color:#818cf877}
+.done-indicator{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--git)}
+.tag{display:block;font-size:8px;border-radius:3px;padding:1px 4px;margin-bottom:2px;line-height:1.4;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag.dev{background:#818cf812;color:var(--dev);border-left:2px solid var(--dev)}
+.tag.git{background:#34d39912;color:var(--git);border-left:2px solid var(--git)}
+.tag.toeic{background:#fbbf2412;color:var(--toeic);border-left:2px solid var(--toeic)}
+.tag.comp{background:#f472b612;color:var(--comp);border-left:2px solid var(--comp)}
+.tag.proj{background:#22d3ee12;color:var(--proj);border-left:2px solid var(--proj)}
+.tag.exam{background:#f8717112;color:var(--exam);border-left:2px solid var(--exam);font-weight:800}
+.tag.rest{background:#6b6b9912;color:var(--rest);border-left:2px solid var(--rest)}
+.tag.front{background:#a78bfa12;color:var(--front);border-left:2px solid var(--front)}
+.tag.back{background:#fb923c12;color:var(--back);border-left:2px solid var(--back)}
+.tag.sqld{background:#4ade8012;color:var(--sqld);border-left:2px solid var(--sqld)}
+.tag.compul{background:#e879f912;color:var(--compul);border-left:2px solid var(--compul)}
+
+/* MODAL */
+.overlay{display:none;position:fixed;inset:0;background:#00000090;backdrop-filter:blur(4px);z-index:200;align-items:center;justify-content:center;padding:16px}
+.overlay.active{display:flex}
+.modal{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:20px;max-width:400px;width:100%;max-height:88vh;overflow-y:auto}
+.modal-date{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.modal-title{font-size:18px;font-weight:900;color:#fff;margin-bottom:3px}
+.modal-phase{font-size:11px;color:var(--dev);margin-bottom:14px}
+.modal-items{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.modal-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;transition:opacity .15s;user-select:none}
+.modal-item.checked{opacity:.5;text-decoration:line-through}
+.modal-item .m-check{width:18px;height:18px;border-radius:5px;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;transition:all .15s}
+.modal-item.checked .m-check{background:currentColor}
+.modal-item.checked .m-check::after{content:'✓';color:#fff;font-size:10px;font-weight:900}
+.modal-icon{font-size:14px;flex-shrink:0}
+.btn-close{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px;font-size:12px;cursor:pointer;width:100%}
+
+/* CURRICULUM */
+.cur-section{margin-bottom:24px}
+.week-lbl{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.week-lbl::after{content:'';flex:1;height:1px;background:var(--border)}
+.day-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:12px 14px;margin-bottom:7px;display:flex;align-items:flex-start;gap:12px;cursor:pointer;transition:border-color .15s}
+.day-card:hover{border-color:var(--dev)}
+.day-card.done{border-color:#34d39944;background:#34d39906}
+.day-badge{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0;background:#818cf812;color:var(--dev)}
+.day-card.done .day-badge{background:#34d39912;color:var(--git)}
+.day-info{flex:1;min-width:0}
+.day-ttl{font-size:13px;font-weight:700;color:#fff;margin-bottom:3px}
+.day-card.done .day-ttl{color:var(--muted);text-decoration:line-through}
+.day-desc{font-size:10px;color:var(--muted);line-height:1.5}
+.day-type{font-size:9px;padding:2px 6px;border-radius:20px;font-weight:700;flex-shrink:0;margin-top:2px}
+.day-type.front{background:#a78bfa18;color:var(--front)}
+.day-type.back{background:#fb923c18;color:var(--back)}
+.day-type.both{background:#22d3ee18;color:var(--proj)}
+.day-chk{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--border);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;margin-top:4px;font-size:12px;color:transparent}
+.day-card.done .day-chk{background:var(--git);border-color:var(--git);color:#fff}
+.today-pill{display:inline-block;font-size:8px;padding:1px 6px;border-radius:20px;background:#f8717118;color:var(--exam);font-weight:700;margin-left:5px;vertical-align:middle}
+
+/* PROMPT */
+.prompt-box{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:20px}
+.prompt-box h3{font-size:12px;font-weight:700;color:var(--dev);margin-bottom:8px}
+.prompt-code{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:12px;font-size:11px;color:#aaa;line-height:1.8;font-family:monospace;position:relative}
+.copy-btn{position:absolute;top:7px;right:7px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:5px;padding:3px 8px;font-size:10px;cursor:pointer}
+
+/* INFO */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px;margin-bottom:16px}
+.info-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:12px 14px}
+.info-card h4{font-size:12px;font-weight:700;color:#fff;margin-bottom:3px}
+.info-card p{font-size:10px;color:var(--muted);line-height:1.5}
+.badge{display:inline-block;font-size:9px;padding:2px 7px;border-radius:20px;font-weight:700;margin-bottom:6px}
+.tips-box{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:16px;margin-bottom:12px}
+.tip{display:flex;gap:8px;font-size:11px;color:#aaa;margin-bottom:8px;line-height:1.5}
+.tip:last-child{margin-bottom:0}
+.tip-arrow{color:var(--dev);flex-shrink:0}
+.sec-lbl{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin:20px 0 12px;padding-left:2px}
+footer{text-align:center;margin-top:30px;font-size:10px;color:#333;letter-spacing:2px}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showPage('cal',this)">📅 캘린더</button>
+  <button class="nav-btn" onclick="showPage('cur',this)">📚 커리큘럼</button>
+  <button class="nav-btn" onclick="showPage('info',this)">💡 정보</button>
+</div>
+
+<!-- ===== CALENDAR PAGE ===== -->
+<div class="page active" id="page-cal">
+  <div class="ph">
+    <div class="eyebrow">2026 · Summer Break</div>
+    <h1>방학 <em>공부</em> 캘린더</h1>
+    <p>날짜 탭 → 할 일 체크 · 7/9 – 8/31</p>
+  </div>
+
+  <!-- PROGRESS: 전체 일정 -->
+  <div class="prog-grid">
+    <div class="prog-card full">
+      <div class="prog-top"><h3>📊 전체 일정 달성률</h3><div class="prog-pct" id="totalPct">0%</div></div>
+      <div class="prog-bar-wrap"><div class="prog-bar-fill" id="totalBar" style="width:0%"></div></div>
+      <div class="prog-stats">
+        <div class="stat">완료 <b><span id="totalDone">0</span>/<span id="totalAll">0</span></b> 항목</div>
+      </div>
+      <div class="exam-checks" style="margin-top:8px">
+        <div class="exam-check">컴활 필기 <span id="ec-compF">⬜</span></div>
+        <div class="exam-check">컴활 실기 <span id="ec-compP">⬜</span></div>
+        <div class="exam-check">SQLD 접수 <span id="ec-sqldR">⬜</span></div>
+        <div class="exam-check">SQLD 시험 <span id="ec-sqldE">⬜</span></div>
+      </div>
+    </div>
+    <div class="prog-card">
+      <div class="prog-top"><h3>🎨 커리큘럼</h3><div class="prog-pct" id="curPct">0%</div></div>
+      <div class="prog-bar-wrap"><div class="prog-bar-fill" id="curBar" style="width:0%;background:linear-gradient(90deg,var(--front),var(--back))"></div></div>
+      <div class="stat">Day <b><span id="curDone">0</span>/20</b></div>
+    </div>
+    <div class="prog-card">
+      <div class="prog-top"><h3>📝 자격증</h3><div class="prog-pct" id="certPct">0%</div></div>
+      <div class="prog-bar-wrap"><div class="prog-bar-fill" id="certBar" style="width:0%;background:linear-gradient(90deg,var(--compul),var(--sqld))"></div></div>
+      <div class="stat">시험 <b><span id="certDone">0</span>/4</b> 완료</div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:var(--front)"></div>프론트</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--back)"></div>백엔드</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--git)"></div>GitHub</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--toeic)"></div>토익</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--compul)"></div>컴활</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--sqld)"></div>SQLD</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--proj)"></div>프로젝트</div>
+    <div class="leg"><div class="leg-dot" style="background:var(--exam)"></div>시험</div>
+  </div>
+
+  <div class="month-nav">
+    <button class="month-btn" id="prevBtn" onclick="changeMonth(-1)">←</button>
+    <div class="month-title" id="monthTitle"></div>
+    <button class="month-btn" id="nextBtn" onclick="changeMonth(1)">→</button>
+  </div>
+  <div class="cal-hdr">
+    <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+  </div>
+  <div class="cal-grid" id="calGrid"></div>
+</div>
+
+<!-- ===== CURRICULUM PAGE ===== -->
+<div class="page" id="page-cur">
+  <div class="ph">
+    <div class="eyebrow">Day 1 → Day 20</div>
+    <h1><em>풀스택</em> 입문 커리큘럼</h1>
+    <p>탭하면 완료 체크 · 프론트 2주 → 백엔드 2주</p>
+  </div>
+
+  <div class="prog-grid">
+    <div class="prog-card full">
+      <div class="prog-top"><h3>📚 커리큘럼 달성률</h3><div class="prog-pct" id="curPct2">0%</div></div>
+      <div class="prog-bar-wrap"><div class="prog-bar-fill" id="curBar2" style="width:0%;background:linear-gradient(90deg,var(--front),var(--back))"></div></div>
+      <div class="prog-stats">
+        <div class="stat">완료 <b><span id="curDone2">0</span>/20</b> 일</div>
+        <div class="stat">현재 단계 <b><span id="curStage">프론트 기초</span></b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="prompt-box">
+    <h3>📋 매일 Claude에게 복사해서 붙여넣기</h3>
+    <div class="prompt-code">나 프론트/백엔드 탐색 중인 3학년 대학생이야.<br>오늘은 <b style="color:var(--dev)">Day N — [주제]</b> 야.<br>초보한테 설명하듯 개념 → 예시 → 실습 순서로 알려줘.<br>끝나면 3줄 요약이랑 내일 주제도 알려줘.
+      <button class="copy-btn" onclick="copyPrompt()">복사</button>
+    </div>
+  </div>
+
+  <div id="curList"></div>
+</div>
+
+<!-- ===== INFO PAGE ===== -->
+<div class="page" id="page-info">
+  <div class="ph">
+    <div class="eyebrow">Resources</div>
+    <h1>강의 <em>&</em> 자격증 정보</h1>
+    <p>무료 강의 · 시험 일정 · 팁</p>
+  </div>
+
+  <div class="sec-lbl">무료 강의</div>
+  <div class="cards">
+    <div class="info-card"><span class="badge" style="background:#34d39918;color:var(--git)">무료·한국어</span><h4>생활코딩</h4><p>HTML, CSS, JS, Java, Git 모두 커버. 유튜브 "생활코딩" 검색</p></div>
+    <div class="info-card"><span class="badge" style="background:#818cf818;color:var(--dev)">무료·한국어</span><h4>인프런 무료강의</h4><p>Java 기초, Spring Boot 입문. 가격 → 무료 필터</p></div>
+    <div class="info-card"><span class="badge" style="background:#e879f918;color:var(--compul)">무료</span><h4>컴활 2급 유튜브</h4><p>"컴활 2급 실기" 유튜브 검색. 엑셀 함수 중심으로 4주 완성</p></div>
+    <div class="info-card"><span class="badge" style="background:#fbbf2418;color:var(--toeic)">무료</span><h4>해커스 토익 무료강의</h4><p>해커스 사이트 → 무료강의실. LC/RC 파트별 기초</p></div>
+    <div class="info-card"><span class="badge" style="background:#4ade8018;color:var(--sqld)">무료</span><h4>SQLD 유튜브</h4><p>"SQLD 기출" 유튜브 검색. 노랭이 문제집 + 기출 반복 추천</p></div>
+    <div class="info-card"><span class="badge" style="background:#22d3ee18;color:var(--proj)">공모전</span><h4>위비티 wevity.com</h4><p>IT/웹 카테고리에서 초보 공모전 수시 확인</p></div>
+  </div>
+
+  <div class="sec-lbl">자격증 일정 & 준비 가이드</div>
+  <div class="tips-box">
+    <div class="tip"><span class="tip-arrow">🖥️</span><div><b>컴활 2급</b> — 상시시험 · 대한상공회의소(license.korcham.net)<br>필기 2~3주 + 실기 2~3주. 총 4주 플랜으로 7/20~8/16 목표!</div></div>
+    <div class="tip"><span class="tip-arrow">🟢</span><div><b>SQLD 62회</b> — 시험일 8월 22일<br>접수: 7월 중순~말 (dataq.or.kr) · 준비기간 3~4주 · 노랭이 책 추천<br>합격기준: 과목당 40점 + 총점 60점 이상</div></div>
+    <div class="tip"><span class="tip-arrow">⚙️</span><div><b>정보처리기사</b> — 4학년 목표 (연 3회)<br>필기 접수: 1회(1/12), 2회(4/20), 3회(7/20)<br>필기 4~6주 + 실기 6~8주. 실기 합격률 15~28%로 어려우니 미리 준비!</div></div>
+    <div class="tip"><span class="tip-arrow">📝</span><div><b>토익</b> — 취업 시 700+ 목표<br>하루 단어 30개 + 주 1회 모의고사 루틴 유지</div></div>
+  </div>
+
+  <div class="tips-box">
+    <div class="sec-lbl" style="margin-top:0;margin-bottom:10px">🚀 GitHub Pages로 이 페이지 배포하기</div>
+    <div class="tip"><span class="tip-arrow">1</span>GitHub 새 repository 만들기</div>
+    <div class="tip"><span class="tip-arrow">2</span>이 파일을 <b>index2026.html</b>로 업로드</div>
+    <div class="tip"><span class="tip-arrow">3</span>Settings → Pages → Branch: main → Save</div>
+    <div class="tip"><span class="tip-arrow">4</span><b>username.github.io/repo이름/index2026.html</b> 로 접속!</div>
+    <div class="tip"><span class="tip-arrow">⚠️</span>체크 기록은 기기별 브라우저에 저장됨 (다른 기기는 별도)</div>
+  </div>
+  <footer>방학 파이팅! · made with Claude · July 2026</footer>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-date" id="mDate"></div>
+    <div class="modal-title" id="mTitle">오늘 할 일</div>
+    <div class="modal-phase" id="mPhase"></div>
+    <div class="modal-items" id="mItems"></div>
+    <button class="btn-close" onclick="closeModal()">닫기</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// SCHEDULE DATA
+// ============================================================
+const S = {
+  "2026-07-09":{phase:"W1 · 환경 세팅",items:[
+    {id:"d09-1",t:"front",l:"Day 1: HTML 구조 — 태그, 제목, 문단, 링크"},
+    {id:"d09-2",t:"git",l:"GitHub 가입 & VS Code 설치"},
+    {id:"d09-3",t:"toeic",l:"토익 현재 수준 파악 (모의 1회)"}
+  ]},
+  "2026-07-10":{phase:"W1",items:[
+    {id:"d10-1",t:"front",l:"Day 2: HTML 폼 — input, button, form"},
+    {id:"d10-2",t:"compul",l:"컴활 필기 ① 컴퓨터 일반 개념"},
+    {id:"d10-3",t:"toeic",l:"토익 단어 30개"}
+  ]},
+  "2026-07-11":{phase:"W1",items:[
+    {id:"d11-1",t:"front",l:"Day 3: CSS 기초 — 색상, 폰트, 여백"},
+    {id:"d11-2",t:"toeic",l:"토익 단어 30개"}
+  ]},
+  "2026-07-12":{phase:"W1",items:[
+    {id:"d12-1",t:"compul",l:"컴활 필기 ② 스프레드시트 기초"},
+    {id:"d12-2",t:"toeic",l:"LC 파트 1·2 집중 연습"}
+  ]},
+  "2026-07-13":{phase:"W1",items:[
+    {id:"d13-1",t:"rest",l:"휴식 / 한 주 복습"}
+  ]},
+  "2026-07-14":{phase:"W1",items:[
+    {id:"d14-1",t:"front",l:"Day 4: CSS Flexbox — 레이아웃 잡기"},
+    {id:"d14-2",t:"toeic",l:"토익 단어 30개"}
+  ]},
+  "2026-07-15":{phase:"W1",items:[
+    {id:"d15-1",t:"front",l:"Day 5: 미니실습 — 프로필 페이지 완성"},
+    {id:"d15-2",t:"compul",l:"컴활 필기 ③ 데이터베이스 개념"}
+  ]},
+  "2026-07-16":{phase:"W2 · JavaScript",items:[
+    {id:"d16-1",t:"front",l:"Day 6: JS 기초 — 변수, 자료형, 함수"},
+    {id:"d16-2",t:"toeic",l:"RC 파트 5·6 집중"}
+  ]},
+  "2026-07-17":{phase:"W2",items:[
+    {id:"d17-1",t:"front",l:"Day 7: JS 조건문 & 반복문"},
+    {id:"d17-2",t:"compul",l:"컴활 필기 ④ 함수 SUM, IF, VLOOKUP"}
+  ]},
+  "2026-07-18":{phase:"W2",items:[
+    {id:"d18-1",t:"front",l:"Day 8: JS DOM — 버튼 클릭하면 화면 바꾸기"},
+    {id:"d18-2",t:"git",l:"Git 명령어 실습 (add, commit, push)"}
+  ]},
+  "2026-07-19":{phase:"W2",items:[
+    {id:"d19-1",t:"compul",l:"컴활 필기 ⑤ 기출 모의 풀기"},
+    {id:"d19-2",t:"toeic",l:"모의고사 1회 · 오답 정리"}
+  ]},
+  "2026-07-20":{phase:"W2 · SQLD접수·컴활시작",items:[
+    {id:"d20-1",t:"exam",l:"🟢 SQLD 62회 원서 접수 시작! (dataq.or.kr)"},
+    {id:"d20-2",t:"front",l:"Day 9: JS fetch — 외부 데이터 가져오기"},
+    {id:"d20-3",t:"compul",l:"컴활 실기 시작 ① 엑셀 인터페이스 파악"},
+    {id:"d20-4",t:"sqld",l:"SQLD 시작 — 데이터 모델링 개념"}
+  ]},
+  "2026-07-21":{phase:"W2",items:[
+    {id:"d21-1",t:"front",l:"Day 10: 미니실습 — 할 일 목록 앱 완성 🎉"},
+    {id:"d21-2",t:"compul",l:"컴활 실기 ② SUM, AVERAGE, COUNT"},
+    {id:"d21-3",t:"sqld",l:"SQLD — 엔터티, 속성, 관계 개념"}
+  ]},
+  "2026-07-22":{phase:"W2",items:[
+    {id:"d22-1",t:"git",l:"첫 repository 만들고 코드 push!"},
+    {id:"d22-2",t:"compul",l:"컴활 실기 ③ IF, VLOOKUP 함수"},
+    {id:"d22-3",t:"sqld",l:"SQLD — SELECT, WHERE, ORDER BY"}
+  ]},
+  "2026-07-23":{phase:"W3 · 토이 프로젝트①",items:[
+    {id:"d23-1",t:"proj",l:"프로젝트 ① 기획 (주제 정하기)"},
+    {id:"d23-2",t:"compul",l:"컴활 실기 ④ 조건부 서식"},
+    {id:"d23-3",t:"sqld",l:"SQLD — GROUP BY, HAVING, JOIN"},
+    {id:"d23-4",t:"toeic",l:"토익 단어 30개"}
+  ]},
+  "2026-07-24":{phase:"W3",items:[
+    {id:"d24-1",t:"proj",l:"프로젝트 ① HTML 구조 작성"},
+    {id:"d24-2",t:"compul",l:"컴활 실기 ⑤ 피벗 테이블"},
+    {id:"d24-3",t:"sqld",l:"SQLD — 서브쿼리, 집합 연산"}
+  ]},
+  "2026-07-25":{phase:"W3",items:[
+    {id:"d25-1",t:"proj",l:"프로젝트 ① CSS 스타일링"},
+    {id:"d25-2",t:"toeic",l:"토익 단어 30개"}
+  ]},
+  "2026-07-26":{phase:"W3",items:[
+    {id:"d26-1",t:"compul",l:"컴활 필기 최종 정리 (기출 3회)"},
+    {id:"d26-2",t:"sqld",l:"SQLD — 윈도우 함수 기출 유형"},
+    {id:"d26-3",t:"toeic",l:"RC 파트 7 집중"}
+  ]},
+  "2026-07-27":{phase:"W3",items:[
+    {id:"d27-1",t:"rest",l:"휴식 / 복습"}
+  ]},
+  "2026-07-28":{phase:"W3",items:[
+    {id:"d28-1",t:"proj",l:"프로젝트 ① JS 기능 추가"},
+    {id:"d28-2",t:"compul",l:"컴활 실기 ⑥ 차트, 정렬, 필터"},
+    {id:"d28-3",t:"sqld",l:"SQLD 기출 모의 1회"}
+  ]},
+  "2026-07-29":{phase:"W3",items:[
+    {id:"d29-1",t:"proj",l:"🎉 프로젝트 ① 완성 + GitHub 업로드"},
+    {id:"d29-2",t:"git",l:"README 작성법 배우기"},
+    {id:"d29-3",t:"sqld",l:"SQLD 기출 모의 2회 · 오답 정리"}
+  ]},
+  "2026-07-30":{phase:"W4 · 컴활 마무리",items:[
+    {id:"d30-1",t:"dev",l:"Java 복습 ① OOP, 클래스, 메서드"},
+    {id:"d30-2",t:"compul",l:"컴활 필기 최종 모의 풀기"},
+    {id:"d30-3",t:"sqld",l:"SQLD — 트랜잭션, DCL, TCL 개념"}
+  ]},
+  "2026-07-31":{phase:"W4",items:[
+    {id:"d31-1",t:"dev",l:"Java 복습 ② 예외처리, 컬렉션"},
+    {id:"d31-2",t:"toeic",l:"모의고사 2회 · 오답 분석"},
+    {id:"d31-3",t:"sqld",l:"SQLD 기출 모의 3회"}
+  ]},
+  "2026-08-01":{phase:"W4",items:[
+    {id:"a01-1",t:"compul",l:"컴활 실기 최종 모의 풀기"},
+    {id:"a01-2",t:"sqld",l:"SQLD 기출 모의 4회 · 오답 정리"},
+    {id:"a01-3",t:"toeic",l:"토익 단어 30개"}
+  ]},
+  "2026-08-02":{phase:"W4",items:[
+    {id:"a02-1",t:"exam",l:"🎯 컴활 2급 필기 응시! (상시 — 사전접수 필수)"},
+    {id:"a02-2",t:"sqld",l:"컴활 끝! SQLD 집중 — 전 범위 훑기"}
+  ]},
+  "2026-08-03":{phase:"W4",items:[
+    {id:"a03-1",t:"rest",l:"수고했어요! 충분한 휴식 😴"}
+  ]},
+  "2026-08-04":{phase:"W4 · 백엔드 시작",items:[
+    {id:"a04-1",t:"back",l:"Day 11: Java 복습 — 클래스, 객체, 생성자"},
+    {id:"a04-2",t:"compul",l:"컴활 실기 준비 ① (필기 합격 후)"},
+    {id:"a04-3",t:"toeic",l:"토익 단어 30개"}
+  ]},
+  "2026-08-05":{phase:"W4",items:[
+    {id:"a05-1",t:"back",l:"Day 12: Spring Boot 설치 & Hello World"},
+    {id:"a05-2",t:"compul",l:"컴활 실기 준비 ② VLOOKUP 심화"},
+    {id:"a05-3",t:"sqld",l:"SQLD 기출 모의 5회"}
+  ]},
+  "2026-08-06":{phase:"W5 · 백엔드 기초",items:[
+    {id:"a06-1",t:"back",l:"Day 13: REST API — GET/POST 개념"},
+    {id:"a06-2",t:"toeic",l:"LC 실전 연습"},
+    {id:"a06-3",t:"sqld",l:"SQLD — 인덱스, 뷰, 절차형 SQL"}
+  ]},
+  "2026-08-07":{phase:"W5",items:[
+    {id:"a07-1",t:"back",l:"Day 14: Controller 만들기"},
+    {id:"a07-2",t:"compul",l:"컴활 실기 준비 ③ 피벗 & 매크로"},
+    {id:"a07-3",t:"sqld",l:"SQLD 기출 모의 6회 · 오답 정리"}
+  ]},
+  "2026-08-08":{phase:"W5",items:[
+    {id:"a08-1",t:"back",l:"Day 15: 미니실습 — API 서버 완성 🎉"},
+    {id:"a08-2",t:"toeic",l:"토익 단어 30개"},
+    {id:"a08-3",t:"sqld",l:"SQLD 약점 과목 집중 보완"}
+  ]},
+  "2026-08-09":{phase:"W5",items:[
+    {id:"a09-1",t:"compul",l:"컴활 실기 최종 기출 풀기"},
+    {id:"a09-2",t:"toeic",l:"모의고사 3회 · 오답 정리"},
+    {id:"a09-3",t:"sqld",l:"SQLD 기출 모의 7회"}
+  ]},
+  "2026-08-10":{phase:"W5",items:[
+    {id:"a10-1",t:"rest",l:"휴식 / 복습"}
+  ]},
+  "2026-08-11":{phase:"W5",items:[
+    {id:"a11-1",t:"proj",l:"프로젝트 ② 기획 (백엔드 API 서버)"},
+    {id:"a11-2",t:"git",l:"커밋 메시지 규칙 (feat/fix/docs)"},
+    {id:"a11-3",t:"sqld",l:"SQLD 기출 모의 8회 · 최종 정리"}
+  ]},
+  "2026-08-12":{phase:"W5",items:[
+    {id:"a12-1",t:"proj",l:"프로젝트 ② 기능 구현 시작"},
+    {id:"a12-2",t:"sqld",l:"SQLD D-10 — 전 범위 한 번 더 훑기"}
+  ]},
+  "2026-08-13":{phase:"W6 · GitHub 정리",items:[
+    {id:"a13-1",t:"git",l:"GitHub 프로필 README 꾸미기 (뱃지, 스택)"},
+    {id:"a13-2",t:"toeic",l:"RC 집중 연습"},
+    {id:"a13-3",t:"sqld",l:"SQLD — 서브쿼리 & 윈도우 함수 복습"}
+  ]},
+  "2026-08-14":{phase:"W6",items:[
+    {id:"a14-1",t:"back",l:"Day 16: 데이터베이스 — 테이블, SQL 기초"},
+    {id:"a14-2",t:"compul",l:"컴활 실기 최종 모의 (D-2)"},
+    {id:"a14-3",t:"sqld",l:"SQLD 기출 최종 모의 9회"}
+  ]},
+  "2026-08-15":{phase:"W6",items:[
+    {id:"a15-1",t:"rest",l:"광복절 — 휴식 🇰🇷"},
+    {id:"a15-2",t:"sqld",l:"SQLD D-7 — 가볍게 오답 노트 정리"}
+  ]},
+  "2026-08-16":{phase:"W6",items:[
+    {id:"a16-1",t:"exam",l:"🎯 컴활 2급 실기 응시! (상시 — 사전접수 필수)"},
+    {id:"a16-2",t:"sqld",l:"컴활 끝! SQLD 집중 마무리"}
+  ]},
+  "2026-08-17":{phase:"W6",items:[
+    {id:"a17-1",t:"rest",l:"수고했어요! 휴식 😴"},
+    {id:"a17-2",t:"sqld",l:"SQLD D-5 — 데이터 모델링 최종 점검"}
+  ]},
+  "2026-08-18":{phase:"W6",items:[
+    {id:"a18-1",t:"back",l:"Day 17: JPA 맛보기 — Java로 DB 다루기"},
+    {id:"a18-2",t:"toeic",l:"토익 단어 30개"},
+    {id:"a18-3",t:"sqld",l:"SQLD D-4 — SQL 활용 총정리"}
+  ]},
+  "2026-08-19":{phase:"W6",items:[
+    {id:"a19-1",t:"back",l:"Day 18: CRUD 구현 완성"},
+    {id:"a19-2",t:"git",l:"GitHub 핀 레포 정리 (상위 6개)"},
+    {id:"a19-3",t:"sqld",l:"SQLD D-3 — 기출 최종 모의 10회"}
+  ]},
+  "2026-08-20":{phase:"W7 · SQLD 마무리",items:[
+    {id:"a20-1",t:"back",l:"Day 19: 프론트 + 백엔드 연결 개념"},
+    {id:"a20-2",t:"toeic",l:"모의고사 4회 · 오답 정리"},
+    {id:"a20-3",t:"sqld",l:"SQLD D-2 — 약점 최종 점검"}
+  ]},
+  "2026-08-21":{phase:"W7",items:[
+    {id:"a21-1",t:"back",l:"Day 20: 회고 — 프론트 vs 백엔드 뭐가 재밌나? 🎉"},
+    {id:"a21-2",t:"sqld",l:"SQLD D-1 — 가볍게 복습, 일찍 자기! 😴"},
+    {id:"a21-3",t:"proj",l:"공모전 리서치 (위비티 확인)"}
+  ]},
+  "2026-08-22":{phase:"W7 · SQLD 시험일!",items:[
+    {id:"a22-1",t:"exam",l:"🎯 SQLD 62회 시험일! — 8월 22일"},
+    {id:"a22-2",t:"rest",l:"시험 후 충분한 휴식 🎉"}
+  ]},
+  "2026-08-23":{phase:"W7",items:[
+    {id:"a23-1",t:"toeic",l:"모의고사 5회 최종 실력 점검"},
+    {id:"a23-2",t:"dev",l:"개념 총복습 — 배운 것 돌아보기"}
+  ]},
+  "2026-08-24":{phase:"W7",items:[
+    {id:"a24-1",t:"rest",l:"휴식 / 오답 노트 마무리"}
+  ]},
+  "2026-08-25":{phase:"W7",items:[
+    {id:"a25-1",t:"git",l:"전체 GitHub 최종 점검"},
+    {id:"a25-2",t:"proj",l:"공모전 지원서 초안 작성"}
+  ]},
+  "2026-08-26":{phase:"W7",items:[
+    {id:"a26-1",t:"dev",l:"개학 전 총복습"},
+    {id:"a26-2",t:"toeic",l:"토익 단어 최종 암기"}
+  ]},
+  "2026-08-27":{phase:"W8 · 마무리",items:[
+    {id:"a27-1",t:"proj",l:"포트폴리오 노션 페이지 만들기"},
+    {id:"a27-2",t:"toeic",l:"토익 시험 접수 확인"}
+  ]},
+  "2026-08-28":{phase:"W8",items:[
+    {id:"a28-1",t:"git",l:"GitHub 최종 README 점검"},
+    {id:"a28-2",t:"dev",l:"다음 학기 공부 계획 세우기"}
+  ]},
+  "2026-08-29":{phase:"W8",items:[
+    {id:"a29-1",t:"rest",l:"방학 회고 작성 — 무엇을 배웠나?"},
+    {id:"a29-2",t:"toeic",l:"토익 단어 최종 암기"}
+  ]},
+  "2026-08-30":{phase:"W8",items:[
+    {id:"a30-1",t:"rest",l:"자유 시간 / 친구들 만나기 😊"}
+  ]},
+  "2026-08-31":{phase:"W8",items:[
+    {id:"a31-1",t:"exam",l:"🎓 개강 전날 — 3학년 2학기 파이팅!"}
+  ]},
+};
+
+const CURRICULUM=[
+  {day:1,title:"HTML 구조",desc:"태그, 제목(h1~h6), 문단, 링크, 이미지",type:"front"},
+  {day:2,title:"HTML 폼",desc:"input, button, form, label — 사용자 입력 받기",type:"front"},
+  {day:3,title:"CSS 기초",desc:"색상, 폰트, 여백(padding/margin), 테두리",type:"front"},
+  {day:4,title:"CSS Flexbox",desc:"display:flex로 레이아웃 — 가로/세로 정렬",type:"front"},
+  {day:5,title:"미니실습 ① 프로필 페이지",desc:"HTML+CSS로 프로필 페이지 완성 후 GitHub 업로드",type:"front"},
+  {day:6,title:"JS 기초",desc:"변수(let/const), 자료형, 함수, 화살표 함수",type:"front"},
+  {day:7,title:"JS 조건문 & 반복문",desc:"if/else, for, while, 삼항 연산자",type:"front"},
+  {day:8,title:"JS DOM 조작",desc:"querySelector, addEventListener — 버튼 클릭 화면 변경",type:"front"},
+  {day:9,title:"JS fetch & API",desc:"fetch()로 외부 데이터 가져오기, async/await 기초",type:"front"},
+  {day:10,title:"미니실습 ② 할 일 앱",desc:"HTML+CSS+JS로 할 일 추가/삭제 앱 완성 🎉",type:"front"},
+  {day:11,title:"Java 복습",desc:"클래스, 객체, 생성자, 메서드 — OOP 핵심 정리",type:"back"},
+  {day:12,title:"Spring Boot 시작",desc:"프로젝트 생성, Hello World, 폴더 구조 이해",type:"back"},
+  {day:13,title:"REST API 개념",desc:"HTTP 메서드(GET/POST/PUT/DELETE), URL 설계",type:"back"},
+  {day:14,title:"Controller 만들기",desc:"@RestController, @GetMapping — 요청·응답 처리",type:"back"},
+  {day:15,title:"미니실습 ③ API 서버",desc:"메모 CRUD API 서버 완성 후 Postman 테스트 🎉",type:"back"},
+  {day:16,title:"데이터베이스 기초",desc:"DB란? 테이블, SQL 기초 (SELECT, INSERT, UPDATE)",type:"back"},
+  {day:17,title:"JPA 맛보기",desc:"Entity, Repository — Java 코드로 DB 다루기",type:"back"},
+  {day:18,title:"CRUD 구현",desc:"DB 연결 만들기/읽기/수정/삭제 완성",type:"back"},
+  {day:19,title:"프론트 + 백엔드 연결",desc:"fetch로 내가 만든 API 호출 — 풀스택 첫 경험!",type:"both"},
+  {day:20,title:"회고 & 방향 결정",desc:"20일 돌아보기 — 프론트 vs 백엔드, 뭐가 더 재밌었나? 🎉",type:"both"},
+];
+
+const ICONS={dev:"💻",git:"🐙",toeic:"📝",comp:"🖥️",compul:"🖥️",proj:"🚀",exam:"🎯",rest:"😴",front:"🎨",back:"⚙️",sqld:"🟢"};
+const COLORS={dev:"#818cf8",git:"#34d399",toeic:"#fbbf24",comp:"#f472b6",compul:"#e879f9",proj:"#22d3ee",exam:"#f87171",rest:"#6b6b99",front:"#a78bfa",back:"#fb923c",sqld:"#4ade80"};
+
+// ============================================================
+// STORAGE
+// ============================================================
+function load(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+
+function getCheckedItems(){return load('checkedItems')||{}}
+function setItemCheck(id,val){const c=getCheckedItems();if(val)c[id]=1;else delete c[id];save('checkedItems',c)}
+function isItemChecked(id){return !!getCheckedItems()[id]}
+
+function getCurDone(){return load('curDone')||[]}
+function toggleCur(day){let a=getCurDone();if(a.includes(day))a=a.filter(d=>d!==day);else a.push(day);save('curDone',a);updateProgress();renderCurriculum();renderCalendar()}
+function isCurDone(day){return getCurDone().includes(day)}
+
+// ============================================================
+// PROGRESS
+// ============================================================
+function updateProgress(){
+  // total items across all schedule
+  let totalItems=0,doneItems=0;
+  const checked=getCheckedItems();
+  Object.values(S).forEach(day=>{
+    day.items.forEach(it=>{totalItems++;if(checked[it.id])doneItems++;});
+  });
+  const totalPct=totalItems?Math.round(doneItems/totalItems*100):0;
+  document.getElementById('totalPct').textContent=totalPct+'%';
+  document.getElementById('totalBar').style.width=totalPct+'%';
+  document.getElementById('totalDone').textContent=doneItems;
+  document.getElementById('totalAll').textContent=totalItems;
+
+  // curriculum
+  const curDone=getCurDone().length;
+  const curPct=Math.round(curDone/20*100);
+  ['curPct','curPct2'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=curPct+'%'});
+  ['curBar','curBar2'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.width=curPct+'%'});
+  ['curDone','curDone2'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=curDone});
+  const stages=['프론트 기초','JavaScript','백엔드 기초','백엔드 심화','완주! 🎉'];
+  const si=curDone<5?0:curDone<10?1:curDone<15?2:curDone<20?3:4;
+  const stEl=document.getElementById('curStage');if(stEl)stEl.textContent=stages[si];
+
+  // cert (4 items: 컴활필기, 컴활실기, SQLD접수, SQLD시험)
+  const certKeys=['compF','compP','sqldR','sqldE'];
+  let certDone=0;
+  certKeys.forEach(k=>{if(checked['exam-'+k])certDone++;});
+  const certPct=Math.round(certDone/4*100);
+  const certPctEl=document.getElementById('certPct');if(certPctEl)certPctEl.textContent=certPct+'%';
+  const certBarEl=document.getElementById('certBar');if(certBarEl)certBarEl.style.width=certPct+'%';
+  const certDoneEl=document.getElementById('certDone');if(certDoneEl)certDoneEl.textContent=certDone;
+
+  // exam check indicators
+  const ecMap={compF:'a02-1',compP:'a16-1',sqldR:'d20-1',sqldE:'a22-1'};
+  Object.entries(ecMap).forEach(([k,itemId])=>{
+    const el=document.getElementById('ec-'+k);
+    if(el)el.textContent=checked[itemId]?'✅':'⬜';
+  });
+}
+
+// ============================================================
+// CALENDAR
+// ============================================================
+let currentMonth=6,currentYear=2026;
+function changeMonth(d){
+  currentMonth+=d;
+  if(currentMonth>11){currentMonth=0;currentYear++;}
+  if(currentMonth<0){currentMonth=11;currentYear--;}
+  renderCalendar();
+}
+
+function renderCalendar(){
+  const grid=document.getElementById('calGrid');
+  const title=document.getElementById('monthTitle');
+  document.getElementById('prevBtn').disabled=(currentYear===2026&&currentMonth<=6);
+  document.getElementById('nextBtn').disabled=(currentYear===2026&&currentMonth>=7);
+  const months=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  title.textContent=`${currentYear}년 ${months[currentMonth]}`;
+  const first=new Date(currentYear,currentMonth,1).getDay();
+  const days=new Date(currentYear,currentMonth+1,0).getDate();
+  const today=new Date();
+  const checked=getCheckedItems();
+  grid.innerHTML='';
+  for(let i=0;i<first;i++){const e=document.createElement('div');e.className='cell empty';grid.appendChild(e);}
+  for(let d=1;d<=days;d++){
+    const ds=`${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const data=S[ds];
+    const dow=new Date(currentYear,currentMonth,d).getDay();
+    const isToday=today.getFullYear()===currentYear&&today.getMonth()===currentMonth&&today.getDate()===d;
+    const cell=document.createElement('div');
+    let cls='cell'+(dow===0?' sun':dow===6?' sat':'')+(isToday?' today':'')+(data?'':' outside');
+    if(data){
+      const allDone=data.items.every(it=>checked[it.id]);
+      if(allDone)cls+=' all-done';
+    }
+    cell.className=cls;
+    const num=document.createElement('div');num.className='cell-num';num.textContent=d;cell.appendChild(num);
+    if(data){
+      const doneCnt=data.items.filter(it=>checked[it.id]).length;
+      if(doneCnt>0){const dot=document.createElement('div');dot.className='done-indicator';cell.appendChild(dot);}
+      data.items.slice(0,3).forEach(item=>{
+        const tag=document.createElement('span');
+        tag.className='tag '+item.t;
+        const isDone=checked[item.id];
+        tag.textContent=item.l;
+        if(isDone)tag.style.opacity='0.4';
+        cell.appendChild(tag);
+      });
+      if(data.items.length>3){const more=document.createElement('span');more.className='tag rest';more.textContent=`+${data.items.length-3}개`;cell.appendChild(more);}
+      cell.onclick=()=>openModal(ds,d,data);
+    }
+    grid.appendChild(cell);
+  }
+}
+
+// ============================================================
+// MODAL
+// ============================================================
+let currentModalDs=null;
+function openModal(ds,day,data){
+  currentModalDs=ds;
+  const months=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  const dows=['일','월','화','수','목','금','토'];
+  const dow=new Date(currentYear,currentMonth,day).getDay();
+  document.getElementById('mDate').textContent=`${currentYear}년 ${months[currentMonth]} ${day}일 (${dows[dow]})`;
+  document.getElementById('mPhase').textContent=data.phase;
+  renderModalItems(data);
+  document.getElementById('overlay').classList.add('active');
+}
+
+function renderModalItems(data){
+  const el=document.getElementById('mItems');
+  el.innerHTML='';
+  const checked=getCheckedItems();
+  data.items.forEach(item=>{
+    const isDone=checked[item.id];
+    const div=document.createElement('div');
+    div.className='modal-item'+(isDone?' checked':'');
+    div.style.background=COLORS[item.t]+'18';
+    div.style.color=COLORS[item.t];
+    div.innerHTML=`<div class="m-check"></div><span class="modal-icon">${ICONS[item.t]}</span>${item.l}`;
+    div.onclick=()=>{
+      setItemCheck(item.id,!checked[item.id]);
+      updateProgress();
+      renderCalendar();
+      // re-render modal items
+      const ds=currentModalDs;
+      if(ds&&S[ds])renderModalItems(S[ds]);
+    };
+    el.appendChild(div);
+  });
+}
+
+function closeModal(e){
+  if(!e||e.target===document.getElementById('overlay')){
+    document.getElementById('overlay').classList.remove('active');
+    currentModalDs=null;
+  }
+}
+
+// ============================================================
+// CURRICULUM
+// ============================================================
+function renderCurriculum(){
+  const container=document.getElementById('curList');
+  container.innerHTML='';
+  const today=new Date();
+  const todayStr=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  const weeks=[
+    {label:"Week 1–2 · 프론트엔드 (HTML/CSS/JS)",days:[1,2,3,4,5,6,7,8,9,10]},
+    {label:"Week 3–4 · 백엔드 (Java/Spring/DB)",days:[11,12,13,14,15,16,17,18,19,20]},
+  ];
+  weeks.forEach(week=>{
+    const sec=document.createElement('div');sec.className='cur-section';
+    const lbl=document.createElement('div');lbl.className='week-lbl';lbl.textContent=week.label;sec.appendChild(lbl);
+    week.days.forEach(dayNum=>{
+      const item=CURRICULUM[dayNum-1];
+      const done=isCurDone(dayNum);
+      let isToday=false;
+      Object.entries(S).forEach(([ds,d])=>{if(ds===todayStr&&d.items.some(it=>it.l.includes('Day '+dayNum)))isToday=true;});
+      const card=document.createElement('div');
+      card.className='day-card'+(done?' done':'');
+      card.onclick=()=>toggleCur(dayNum);
+      const badge=document.createElement('div');badge.className='day-badge';badge.textContent=done?'✓':'D'+dayNum;
+      const info=document.createElement('div');info.className='day-info';
+      const ttl=document.createElement('div');ttl.className='day-ttl';
+      ttl.innerHTML=item.title+(isToday?'<span class="today-pill">오늘!</span>':'');
+      const desc=document.createElement('div');desc.className='day-desc';desc.textContent=item.desc;
+      info.appendChild(ttl);info.appendChild(desc);
+      const type=document.createElement('div');type.className='day-type '+item.type;
+      type.textContent={front:'프론트',back:'백엔드',both:'프론트+백엔드'}[item.type];
+      const chk=document.createElement('div');chk.className='day-chk';chk.textContent='✓';
+      card.appendChild(badge);card.appendChild(info);card.appendChild(type);card.appendChild(chk);
+      sec.appendChild(card);
+    });
+    container.appendChild(sec);
+  });
+}
+
+// ============================================================
+// NAV & UTILS
+// ============================================================
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+function copyPrompt(){
+  const t="나 프론트/백엔드 탐색 중인 3학년 대학생이야.\n오늘은 Day N — [주제] 야.\n초보한테 설명하듯 개념 → 예시 → 실습 순서로 알려줘.\n끝나면 3줄 요약이랑 내일 주제도 알려줘.";
+  navigator.clipboard.writeText(t).then(()=>{const b=document.querySelector('.copy-btn');b.textContent='복사됨 ✓';setTimeout(()=>b.textContent='복사',1500);});
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal({target:document.getElementById('overlay')})});
+
+// ============================================================
+// INIT
+// ============================================================
+renderCalendar();
+renderCurriculum();
+updateProgress();
+</script>
+</body>
+</html>
